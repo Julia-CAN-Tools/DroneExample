@@ -1,0 +1,10 @@
+# This file is machine-generated - editing it directly is not advised
+
+julia_version = "1.12.6"
+manifest_format = "2.0"
+project_hash = "dae2a64bcf92a7bf20feeac2db57ebb2c188c32b"
+
+[[deps.DroneController]]
+path = "."
+uuid = "78a799d1-47cc-45e9-b9ab-f7da488e8acb"
+version = "0.1.0"

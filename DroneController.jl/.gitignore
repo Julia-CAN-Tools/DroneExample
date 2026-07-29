@@ -1,0 +1,11 @@
+# Julia generated output
+coverage/
+*.cov
+*.mem
+deps/deps.jl
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+*~
