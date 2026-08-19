@@ -19,7 +19,7 @@ The dependency direction is:
 DronePlant + DroneController <- DroneMIL
 SRTCore/SystemSimulator + DronePlant <- DronePlantHIL
 SRTCore/SystemSimulator + DroneController <- DroneControllerHIL
-SRTCore/SRTBonito connects to HIL monitor sockets
+SRTCore/UI/SRTBonito connects to HIL monitor sockets
 ```
 
 Core packages must not depend on CAN, SystemSimulator, TCP, Bonito, or lifecycle

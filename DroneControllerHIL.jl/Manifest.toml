@@ -6,13 +6,13 @@ project_hash = "9feb39b35daffc5a13db9aeeb78982fb69badd48"
 
 [[deps.CANInterface]]
 deps = ["PrecompileTools"]
-path = "../../SRTCore/CANInterface.jl"
+path = "../../SRTCore/IO/CAN/Drivers/CANInterface.jl"
 uuid = "44756509-f907-4102-b943-bbf9a270a596"
 version = "0.2.0"
 
 [[deps.CANUtils]]
 deps = ["PrecompileTools", "Printf"]
-path = "../../SRTCore/CANUtils.jl"
+path = "../../SRTCore/IO/CAN/Protocols/CANUtils.jl"
 uuid = "cda4bd93-d5c6-49f2-9dbf-c90406d773d0"
 version = "0.2.0"
 
@@ -34,7 +34,7 @@ version = "0.1.0"
 
 [[deps.J1939Parser]]
 deps = ["CANUtils", "PrecompileTools", "Printf"]
-path = "../../SRTCore/J1939Parser.jl"
+path = "../../SRTCore/IO/CAN/Protocols/J1939Parser.jl"
 uuid = "a65d7beb-48e4-42fa-bd3a-ef6c57044cbc"
 version = "0.2.0"
 

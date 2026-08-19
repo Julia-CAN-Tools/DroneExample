@@ -269,7 +269,7 @@ version = "0.7.0"
 
 [[deps.SRTBonito]]
 deps = ["Bonito", "Observables", "OrderedCollections", "PrecompileTools", "Sockets"]
-path = "../../../SRTCore/SRTBonito.jl"
+path = "../../../SRTCore/UI/SRTBonito.jl"
 uuid = "5942b093-0429-4f56-8a41-422f0cda77c2"
 version = "0.1.0"
 

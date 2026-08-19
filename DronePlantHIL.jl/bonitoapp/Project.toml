@@ -2,7 +2,7 @@
 SRTBonito = "5942b093-0429-4f56-8a41-422f0cda77c2"
 
 [sources]
-SRTBonito = {path = "../../../SRTCore/SRTBonito.jl"}
+SRTBonito = {path = "../../../SRTCore/UI/SRTBonito.jl"}
 
 [compat]
 SRTBonito = "0.1"

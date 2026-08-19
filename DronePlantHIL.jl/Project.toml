@@ -11,10 +11,10 @@ J1939Parser = "a65d7beb-48e4-42fa-bd3a-ef6c57044cbc"
 SystemSimulator = "c7bcbf84-9101-467e-8fba-73742d6023ba"
 
 [sources]
-CANInterface = {path = "../../SRTCore/CANInterface.jl"}
-CANUtils = {path = "../../SRTCore/CANUtils.jl"}
+CANInterface = {path = "../../SRTCore/IO/CAN/Drivers/CANInterface.jl"}
+CANUtils = {path = "../../SRTCore/IO/CAN/Protocols/CANUtils.jl"}
 DronePlant = {path = "../DronePlant.jl"}
-J1939Parser = {path = "../../SRTCore/J1939Parser.jl"}
+J1939Parser = {path = "../../SRTCore/IO/CAN/Protocols/J1939Parser.jl"}
 SystemSimulator = {path = "../../SRTCore/SystemSimulator.jl"}
 
 [compat]
