@@ -9,10 +9,23 @@ Base.@kwdef struct PlantHILConfig
         "logs",
         "DronePlantHILLog.csv",
     )
+    coordinated::Bool = true
     monitor::Bool = true
     monitor_host::String = "0.0.0.0"
     parameter_port::Int = 9100
     stream_port::Int = 9101
+end
+
+function _monitor_config(config::PlantHILConfig)
+    config.monitor || return nothing
+    return SS.MonitorConfig(config.monitor_host, config.parameter_port, config.stream_port;
+        batch_size=1,
+        metadata=Dict(
+            "elapsed" => (unit="s",),
+            "duration" => (unit="s",),
+            "m" => (unit="kg",),
+        ),
+    )
 end
 
 function build_runtime(config::PlantHILConfig=PlantHILConfig())
@@ -31,15 +44,11 @@ function build_runtime(config::PlantHILConfig=PlantHILConfig())
         SS.IOConfig(:can_thrust, rx_io, 256, SS.IO_MODE_READONLY),
         SS.IOConfig(:can_state, tx_io, 256, SS.IO_MODE_WRITEONLY),
     ]
-    monitor = config.monitor ? SS.MonitorConfig(
-        config.monitor_host,
-        config.parameter_port,
-        config.stream_port,
-    ) : nothing
+    monitor = _monitor_config(config)
     runtime = SS.SystemRuntime(
         SS.SystemConfig(config.dt_ms, io_configs, config.logfile, monitor),
         SS.StopSignal(),
-        DronePlantSystem(),
+        DronePlantSystem(coordinated=config.coordinated),
     )
     return (; runtime, rx_io, tx_io)
 end

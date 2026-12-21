@@ -9,11 +9,24 @@ Base.@kwdef struct ControllerHILConfig
         "logs",
         "DroneControllerHILLog.csv",
     )
+    coordinated::Bool = true
     monitor::Bool = true
     monitor_host::String = "0.0.0.0"
     parameter_port::Int = 9300
     stream_port::Int = 9301
     watchdog_timeout::Float64 = 0.05
+end
+
+function _monitor_config(config::ControllerHILConfig)
+    config.monitor || return nothing
+    return SS.MonitorConfig(config.monitor_host, config.parameter_port, config.stream_port;
+        batch_size=1,
+        metadata=Dict(
+            "elapsed" => (unit="s",),
+            "duration" => (unit="s",),
+            "thrust_limit" => (unit="N",),
+        ),
+    )
 end
 
 function build_runtime(config::ControllerHILConfig=ControllerHILConfig())
@@ -32,15 +45,12 @@ function build_runtime(config::ControllerHILConfig=ControllerHILConfig())
         SS.IOConfig(:can_state, rx_io, 256, SS.IO_MODE_READONLY),
         SS.IOConfig(:can_thrust, tx_io, 256, SS.IO_MODE_WRITEONLY),
     ]
-    monitor = config.monitor ? SS.MonitorConfig(
-        config.monitor_host,
-        config.parameter_port,
-        config.stream_port,
-    ) : nothing
+    monitor = _monitor_config(config)
     runtime = SS.SystemRuntime(
         SS.SystemConfig(config.dt_ms, io_configs, config.logfile, monitor),
         SS.StopSignal(),
         DroneControllerSystem(
+            coordinated=config.coordinated,
             watchdog_timeout=config.watchdog_timeout,
         ),
     )

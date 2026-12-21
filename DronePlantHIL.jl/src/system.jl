@@ -33,6 +33,7 @@ mutable struct DronePlantSystem{I} <: SS.AbstractSystem
 end
 
 function DronePlantSystem(;
+    coordinated::Bool=false,
     parameters::DP.DroneParameters=DP.DroneParameters(),
     integration_dt::Real=0.001,
 )
@@ -52,7 +53,7 @@ function DronePlantSystem(;
         "omega_0" => 0.0,
         "reset" => 0.0,
         "parameter_fault" => 0.0,
-        "start_cmd" => 1.0,
+        "start_cmd" => Float64(!coordinated),
         "stop_cmd" => 0.0,
         "running" => 0.0,
         "elapsed" => 0.0,
@@ -64,6 +65,10 @@ function DronePlantSystem(;
         "reset", "parameter_fault",
         "start_cmd", "stop_cmd", "running", "elapsed", "duration",
     ]
+    for key in ["requested_id", "experiment_id", "experiment_state", "ready", "faulted"]
+        push!(names, key)
+        initial_values[key] = 0.0
+    end
     integrator = DP.init_integrator(
         parameters=parameters,
         dt=step,
@@ -73,7 +78,7 @@ function DronePlantSystem(;
         initial_values,
         integrator,
         step,
-        SS.SystemLifecycle(),
+        SS.SystemLifecycle(; coordinated),
         nothing,
         nothing,
         parameters,
@@ -83,7 +88,7 @@ end
 SS.parameter_names(system::DronePlantSystem) = copy(system.parameter_names)
 
 function SS.monitor_parameter_names(system::DronePlantSystem)
-    readonly = ("running", "elapsed", "parameter_fault")
+    readonly = ("experiment_id", "experiment_state", "ready", "faulted", "running", "elapsed", "parameter_fault")
     return String[
         name for name in system.parameter_names if !(name in readonly)
     ]
@@ -106,7 +111,7 @@ function SS.bind!(system::DronePlantSystem, runtime)
     ) || throw(ArgumentError(
         "SystemSimulator period must be an integer multiple of plant integration_dt",
     ))
-    system.lifecycle_slots = SS.bind_lifecycle(runtime.params)
+    system.lifecycle_slots = SS.bind_experiment!(system.lifecycle, runtime)
     system.slots = PlantSlots(
         SS.signal_slot(runtime.inputs, "can_thrust.T1"),
         SS.signal_slot(runtime.inputs, "can_thrust.T2"),
@@ -160,6 +165,24 @@ function _validated_parameters(system::DronePlantSystem, params)
     )
 end
 
+function SS.valid_monitor_parameters(system::DronePlantSystem, params)
+    slots = system.lifecycle_slots
+    id = params[slots.requested_id]
+    duration = params[slots.duration]
+    isinteger(id) && 0 <= id <= maxintfloat() || return false
+    isfinite(duration) && duration > 0 || return false
+    if system.lifecycle.active && system.lifecycle.coordinated
+        id == system.lifecycle.experiment_id && params[slots.reset] == 0 || return false
+    end
+    try
+        _validated_parameters(system, params)
+    catch err
+        err isa ArgumentError || rethrow()
+        return false
+    end
+    return true
+end
+
 function SS.parameters_updated!(system::DronePlantSystem, params)
     slots = system.slots
     try
@@ -182,7 +205,7 @@ function _reset_to_initial_conditions!(system::DronePlantSystem, params)
     state.vy = params[slots.vy_0]
     state.vz = params[slots.vz_0]
     state.omega = params[slots.omega_0]
-    DP.reset!(system.integrator, state)
+    DP.reset!(system.integrator, state; time=0.0)
     return nothing
 end
 
@@ -215,7 +238,7 @@ function SS.control_step!(system::DronePlantSystem, inputs, outputs, params, dt)
         system.lifecycle_slots,
         dt,
     )
-    event == :started && _reset_to_initial_conditions!(system, params)
+    event in (:prepared, :started) && _reset_to_initial_conditions!(system, params)
     if params[slots.reset] >= 1.0
         _reset_to_initial_conditions!(system, params)
         params[slots.reset] = 0.0
@@ -231,8 +254,10 @@ function SS.control_step!(system::DronePlantSystem, inputs, outputs, params, dt)
         for _ in 1:steps
             DP.step!(system.integrator)
         end
-        _finite_state(system.integrator.u) ||
+        if !_finite_state(system.integrator.u)
+            SS.fault_lifecycle!(system.lifecycle, params, system.lifecycle_slots)
             _reset_to_initial_conditions!(system, params)
+        end
     end
 
     _publish_state!(system, outputs)

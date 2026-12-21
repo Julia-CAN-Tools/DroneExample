@@ -20,7 +20,8 @@ struct ControllerSlots
     y_ref::Int
     z_ref::Int
     parameter_fault::Int
-    faulted::Int
+    input_fresh::Int
+    watchdog_expired::Int
 end
 
 mutable struct DroneControllerSystem{M,R,C} <: SS.AbstractSystem
@@ -39,6 +40,7 @@ mutable struct DroneControllerSystem{M,R,C} <: SS.AbstractSystem
 end
 
 function DroneControllerSystem(;
+    coordinated::Bool=false,
     parameters::DC.DroneControllerParams=DC.DroneControllerParams(),
     watchdog_timeout::Real=0.05,
 )
@@ -57,7 +59,7 @@ function DroneControllerSystem(;
         "z_ref" => 5.0,
         "parameter_fault" => 0.0,
         "faulted" => 0.0,
-        "start_cmd" => 1.0,
+        "start_cmd" => Float64(!coordinated),
         "stop_cmd" => 0.0,
         "running" => 0.0,
         "elapsed" => 0.0,
@@ -70,13 +72,17 @@ function DroneControllerSystem(;
         "parameter_fault", "faulted",
         "start_cmd", "stop_cmd", "running", "elapsed", "duration",
     ]
+    for key in ["requested_id", "experiment_id", "experiment_state", "ready", "reset", "input_fresh", "watchdog_expired"]
+        push!(names, key)
+        initial_values[key] = 0.0
+    end
     return DroneControllerSystem(
         names,
         initial_values,
         DC.DroneMeasurement(),
         DC.DroneReference(y=0.0, z=5.0),
         DC.ThrustCommand(),
-        SS.SystemLifecycle(),
+        SS.SystemLifecycle(; coordinated),
         nothing,
         nothing,
         nothing,
@@ -89,7 +95,7 @@ end
 SS.parameter_names(system::DroneControllerSystem) = copy(system.parameter_names)
 
 function SS.monitor_parameter_names(system::DroneControllerSystem)
-    readonly = ("running", "elapsed", "parameter_fault", "faulted")
+    readonly = ("experiment_id", "experiment_state", "ready", "input_fresh", "watchdog_expired", "running", "elapsed", "parameter_fault", "faulted")
     return String[
         name for name in system.parameter_names if !(name in readonly)
     ]
@@ -103,7 +109,7 @@ function SS.initialize_parameters!(system::DroneControllerSystem, params)
 end
 
 function SS.bind!(system::DroneControllerSystem, runtime)
-    system.lifecycle_slots = SS.bind_lifecycle(runtime.params)
+    system.lifecycle_slots = SS.bind_experiment!(system.lifecycle, runtime)
     system.slots = ControllerSlots(
         SS.signal_slot(runtime.inputs, "can_state.Y"),
         SS.signal_slot(runtime.inputs, "can_state.Z"),
@@ -126,7 +132,8 @@ function SS.bind!(system::DroneControllerSystem, runtime)
         SS.signal_slot(runtime.params, "y_ref"),
         SS.signal_slot(runtime.params, "z_ref"),
         SS.signal_slot(runtime.params, "parameter_fault"),
-        SS.signal_slot(runtime.params, "faulted"),
+        SS.signal_slot(runtime.params, "input_fresh"),
+        SS.signal_slot(runtime.params, "watchdog_expired"),
     )
     index = findfirst(
         state -> state.config.name == :can_state,
@@ -186,6 +193,24 @@ function _validated_parameters(system::DroneControllerSystem, params)
     )
 end
 
+function SS.valid_monitor_parameters(system::DroneControllerSystem, params)
+    slots = system.lifecycle_slots
+    id = params[slots.requested_id]
+    duration = params[slots.duration]
+    isinteger(id) && 0 <= id <= maxintfloat() || return false
+    isfinite(duration) && duration > 0 || return false
+    if system.lifecycle.active && system.lifecycle.coordinated
+        id == system.lifecycle.experiment_id && params[slots.reset] == 0 || return false
+    end
+    try
+        _validated_parameters(system, params)
+    catch err
+        err isa ArgumentError || rethrow()
+        return false
+    end
+    return true
+end
+
 function SS.parameters_updated!(system::DroneControllerSystem, params)
     slots = system.slots
     try
@@ -230,12 +255,12 @@ end
 function SS.control_step!(system::DroneControllerSystem, inputs, outputs, params, dt)
     slots = system.slots
     if !isfinite(dt) || dt <= 0.0
-        params[slots.faulted] = 1.0
+        SS.fault_lifecycle!(system.lifecycle, params, system.lifecycle_slots)
         prepare_safe_output!(system, outputs)
         return nothing
     end
 
-    SS.update_lifecycle!(
+    event = SS.update_lifecycle!(
         system.lifecycle,
         params,
         system.lifecycle_slots,
@@ -244,11 +269,21 @@ function SS.control_step!(system::DroneControllerSystem, inputs, outputs, params
     system.model_time += dt
     sequence = system.input_sequence === nothing ?
                UInt64(0) : system.input_sequence[]
-    observe!(system.watchdog, sequence, system.model_time)
-
-    if !system.lifecycle.active ||
-       !is_fresh(system.watchdog, system.model_time) ||
-       params[slots.faulted] >= 1.0
+    watchdog = system.watchdog
+    if event == :prepared
+        reset!(watchdog)
+        watchdog.last_sequence = sequence
+        system.model_time = 0.0
+    elseif sequence != watchdog.last_sequence
+        observe!(watchdog, sequence, system.model_time)
+    end
+    fresh = is_fresh(watchdog, system.model_time)
+    params[slots.input_fresh] = Float64(fresh)
+    params[slots.watchdog_expired] = Float64(watchdog.seen && !fresh)
+    if system.lifecycle.coordinated && system.lifecycle.active && !fresh
+        SS.fault_lifecycle!(system.lifecycle, params, system.lifecycle_slots)
+    end
+    if !system.lifecycle.active || !fresh
         prepare_safe_output!(system, outputs)
         return nothing
     end
@@ -259,6 +294,7 @@ function SS.control_step!(system::DroneControllerSystem, inputs, outputs, params
     if !_finite_measurement(system.measurement) ||
        !isfinite(system.reference.y) ||
        !isfinite(system.reference.z)
+        SS.fault_lifecycle!(system.lifecycle, params, system.lifecycle_slots)
         prepare_safe_output!(system, outputs)
         return nothing
     end

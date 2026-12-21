@@ -114,7 +114,9 @@ end
     )
     @test runtime.outputs["can_thrust.T1"] > 0.0
 
+    @test SS.valid_monitor_parameters(runtime.system, runtime.params)
     runtime.params["m"] = -1.0
+    @test !SS.valid_monitor_parameters(runtime.system, runtime.params)
     SS.parameters_updated!(runtime.system, runtime.params)
     @test runtime.params["m"] == 1.0
     @test runtime.params["parameter_fault"] == 1.0
@@ -141,4 +143,13 @@ end
 
     close(runtime.logger.filehandle)
     rm(logfile; force=true)
+end
+
+@testset "TCP monitor configuration" begin
+    cfg = DroneControllerHIL.ControllerHILConfig()
+    monitor = DroneControllerHIL._monitor_config(cfg)
+    @test cfg.dt_ms == 10
+    @test (monitor.in_port, monitor.out_port) == (9300, 9301)
+    @test monitor.batch_size == 1
+    @test DroneControllerHIL._monitor_config(DroneControllerHIL.ControllerHILConfig(monitor=false)) === nothing
 end

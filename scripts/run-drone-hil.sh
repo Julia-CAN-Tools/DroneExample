@@ -29,7 +29,7 @@ Usage: run-drone-hil.sh [--check]
 Run DronePlantHIL, DroneControllerHIL, and the Bonito dashboard together using:
   vcan0  controller thrust -> plant
   vcan2  plant state -> controller
-  http://localhost:8070  DronePlantHIL dashboard
+  http://localhost:8070  Drone HIL dashboard
 
 Options:
   --check  Validate prerequisites without stopping or launching any process.
@@ -404,7 +404,7 @@ printf '  HIL monitors are ready.\n'
 printf 'Starting DronePlantHIL Bonito UI...\n'
 setsid "$JULIA_BIN" --startup-file=no \
     --project="$UI_DIR" \
-    -e 'Base.exit_on_sigint(false); try; include(ARGS[1]); catch error; error isa InterruptException || rethrow(); end' \
+    -e 'Base.exit_on_sigint(false); try; include(ARGS[1]); wait(serve_app(config)); catch error; error isa InterruptException || rethrow(); end' \
     "$UI_ENTRYPOINT" &
 UI_PID=$!
 printf '  PID: %s\n' "$UI_PID"
@@ -412,7 +412,7 @@ printf '  PID: %s\n' "$UI_PID"
 printf 'Waiting for the Bonito UI...\n'
 wait_for_service "DronePlantHIL UI" "$UI_PID" 900 8070
 
-printf '\nDrone HIL closed loop is running.\n'
+printf '\nDrone HIL runtimes are ready. Use Start in the dashboard to begin.\n'
 printf '  vcan0: controller thrust -> plant\n'
 printf '  vcan2: plant state -> controller\n'
 printf '  Plant monitor:      parameters 9100, stream 9101\n'

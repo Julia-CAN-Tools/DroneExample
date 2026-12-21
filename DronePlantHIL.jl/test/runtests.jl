@@ -70,7 +70,9 @@ test_logfile() = joinpath(
     @test runtime.outputs["can_state.Omega"] ≈ direct.u.omega atol=1e-12
     @test all(isfinite, runtime.outputs.values)
 
+    @test SS.valid_monitor_parameters(runtime.system, runtime.params)
     runtime.params["m"] = -1.0
+    @test !SS.valid_monitor_parameters(runtime.system, runtime.params)
     SS.parameters_updated!(runtime.system, runtime.params)
     @test runtime.params["m"] == 1.0
     @test runtime.params["parameter_fault"] == 1.0
@@ -92,4 +94,13 @@ test_logfile() = joinpath(
 
     close(runtime.logger.filehandle)
     rm(logfile; force=true)
+end
+
+@testset "TCP monitor configuration" begin
+    cfg = DronePlantHIL.PlantHILConfig()
+    monitor = DronePlantHIL._monitor_config(cfg)
+    @test cfg.dt_ms == 10
+    @test (monitor.in_port, monitor.out_port) == (9100, 9101)
+    @test monitor.batch_size == 1
+    @test DronePlantHIL._monitor_config(DronePlantHIL.PlantHILConfig(monitor=false)) === nothing
 end
