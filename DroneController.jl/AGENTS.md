@@ -8,5 +8,5 @@ planar drone control law.
 - Invalid measurements and references must command zero thrust.
 - Keep `control!` allocation-free after warmup.
 - Runtime parameter validation, lifecycle state, and shutdown behavior belong in
-  DroneControllerHIL.
+  the experiment adapter.
 - Verify with `julia --project=. test/runtests.jl`.

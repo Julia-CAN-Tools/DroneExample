@@ -1,3 +1,5 @@
+# Independent direct-integration oracle for trajectory regression tests.
+# Kept in tests only; production simulation uses the signal-bus runtime.
 struct SimulationResult
     time::Vector{Float64}
     y::Vector{Float64}

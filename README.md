@@ -1,77 +1,116 @@
 # DroneExample
 
-Planar drone example organized into core, MIL, and HIL layers.
+## Phase 4 experiments
 
-| Layer | Plant | Controller |
+Run from this repository with the matching SRTCore checkout next door.
+Build the Linux shared-memory helper for SIL and independent deployment. Run the
+trajectory comparisons and a two-second simulation with these commands.
+
+```bash
+julia ../SRTCore/SystemSimulator.jl/deps/build.jl
+julia --threads=4 --project=DroneExperiment.jl DroneExperiment.jl/test/runtests.jl
+julia --project=DroneExperiment.jl -e 'using DroneExperiment; r = DroneExperiment.simulate(mode=:sil,duration=2.0); println(size(r.samples))'
+```
+
+The returned time vector indexes columns of the sample matrix. Its rows
+are y, z, theta, vy, vz, omega, T1 and T2. Choose mode=:mil for the local
+bus, mode=:sil for separate processes, or mode=:offline_can with dt=0.01
+for frame conversion without opening devices. The default is local MIL.
+
+Pass logfile="trial.csv" to retain the complete trace under logs/ and
+write its sequence index after the run. Choose a new basename each time.
+An optional monitor_port starts a localhost V2 telemetry stream with a
+whole-millisecond period. The example stream is read-only.
+
+## Independent deployment
+
+The session owner creates the shared region. The model, CAN gateway, logger
+and monitor attach independently. Only the model process calls its integrator
+or control law. The gateway publishes the incoming group and reads the
+outgoing group. Neither process waits for the other's step number. The model entrypoint loads the model adapters and runtime; the gateway entrypoint loads the CAN catalogs and gateway without importing the numerical models.
+
+| Host role | Model writes | Gateway writes |
 | --- | --- | --- |
-| Core | `DronePlant.jl` | `DroneController.jl` |
-| MIL | `DroneMIL.jl` | `DroneMIL.jl` |
-| HIL | `DronePlantHIL.jl` | `DroneControllerHIL.jl` |
+| plant | `plant_state` | `controller_command_rx` |
+| controller | `controller_command` | `plant_state_rx` |
 
-Run offline checks:
+Run the commands from this example repository. Use Julia 1.13 with the local
+project instantiated and build the native helper on each host. The session
+process prints the shared-memory path and UInt64 session identifier. Substitute
+those values for `PATH` and `SESSION` in subsequent commands on the **same host**.
 
-```bash
-julia --project=DronePlant.jl DronePlant.jl/test/runtests.jl
-julia --project=DroneController.jl DroneController.jl/test/runtests.jl
-julia --project=DroneMIL.jl DroneMIL.jl/test/runtests.jl
-julia --project=DronePlantHIL.jl DronePlantHIL.jl/test/runtests.jl
-julia --project=DroneControllerHIL.jl DroneControllerHIL.jl/test/runtests.jl
-```
-
-Check virtual-HIL prerequisites without launching:
+In one terminal on the plant host:
 
 ```bash
-./scripts/run-drone-hil.sh --check
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl session plant
 ```
 
-With verified `vcan0` and `vcan2`, start the virtual loop:
+In another terminal on that host, start its gateway:
 
 ```bash
-./scripts/run-drone-hil.sh
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl gateway plant PATH SESSION vcan2 vcan0
 ```
 
-Dashboard: <http://127.0.0.1:8070>
-
-Runtime logs are written to `logs/`.
-
-See [AGENTS.md](AGENTS.md) for package boundaries and safety requirements.
-
-## TCP monitor
-
-Both DronePlantHIL and DroneControllerHIL publish the latest sample.
-The control period remains 10 ms. Upgrade the simulator and dashboard together
-on the existing ports. Both require SRT monitor protocol 2. External clients
-must read the session schema and acknowledge results by checking the reply
-to each parameter patch or command. Use the full-rate log for analysis
-when telemetry samples are missing.
-
-## Coordinated experiments
-
-Both HIL runtime configurations default to `coordinated=true`. Their 100 Hz
-loops keep publishing while idle. The plant holds its state and the controller
-commands zero thrust. Use **Start** at port 8070 to apply staged settings,
-reset both models and begin a new experiment. **Reset** applies the settings
-and clears plot history without starting. The duration slider applies to both
-runtimes. Physical model sliders tune the plant, while target altitude and
-vertical gain tune the controller. The altitude panel uses each runtime's
-elapsed time. Standalone adapter constructors retain automatic startup.
-Explicitly selecting `coordinated=false` on a runtime also enables automatic
-startup, including when the monitor is disabled.
-
-**Stop** checks both controller thrust commands for zero before stopping the
-plant. This confirms reported commands only. The first runtime to finish ends
-the experiment. A stale state input trips the controller's 50 ms watchdog.
-Loss of the owning control session faults an active coordinated runtime.
-An unconfirmed stop is retried after reconnection. Check both runtimes before
-restarting. TCP coordination does not synchronize individual control cycles.
-
-Run the offline comparison and localhost V2 integration checks from DroneExample
-with all three project environments instantiated (both adapters and bonitoapp).
+For an isolated same-host virtual test, create another session for the controller
+role, then start its two services using the controller session's own values:
 
 ```bash
-julia --threads=4 --project=DronePlantHIL.jl scripts/test-coordination.jl
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl session controller
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl gateway controller PATH SESSION vcan0 vcan2
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl model controller PATH SESSION
 ```
 
-The MIL comparison uses lossless in-memory signals at a common 10 ms control
-interval. The TCP tests use separate ephemeral ports. They do not open CAN
-devices or establish physical safety.
+After the controller model is running, start the plant model using the plant
+session values. Starting the controller first avoids letting the simulated
+plant evolve for a long time before its peer is ready.
+
+```bash
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl model plant PATH SESSION
+```
+
+The first interface is TX and the optional second is RX. The gateway verifies
+that virtual interfaces are UP kernel vcan devices before opening them. The
+model and TX periods are 10 ms; RX polls at 1 ms. Inspect both virtual interfaces
+before running. The former finite `simulate(mode=:vcan)` entrypoint has been
+replaced by these independently scheduled processes. `simulate(mode=:offline_can)`
+remains the deterministic in-memory codec test.
+
+For two physical Linux hosts, use the same role-specific session and model
+commands on each host. The controller host can be a 64-bit little-endian
+Linux Raspberry Pi. On an isolated, configured physical CAN bus, the gateway
+command takes one interface (both directions) and the explicit physical flag:
+
+```bash
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl gateway plant PATH SESSION can0 --physical
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl gateway controller PATH SESSION can0 --physical
+```
+
+Run only the matching role command on each host. Both interfaces must have
+matching bit rates and compatible transceivers, wiring and termination.
+The physical flag explicitly permits opening the configured CAN device.
+Obtain explicit approval immediately before any physical transmission;
+offline tests do not authorize hardware use. The live protocol does not carry
+sender timestamps or sequence counters, and local receive freshness cannot
+prove sender freshness under transport backlog. Validate loaded timing and
+watchdogs independently before physical use.
+
+A logger or monitor can attach to either group on either host without the model
+or gateway invoking it. For example, on the plant host:
+
+```bash
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl logger plant PATH SESSION plant_state trial.csv
+julia --project=DroneExperiment.jl DroneExperiment.jl/examples/deploy.jl monitor plant PATH SESSION plant_state 9101
+```
+
+The monitor serves read-only V2 telemetry on loopback. The logger records every
+available sequence and reports invalid or overwritten records. Choose a new CSV
+basename. Session capacity is 1024 records per group.
+
+Stop the controller model first, then the controller gateway so its shutdown
+can attempt zero command. Stop the plant processes and observers, followed by
+the session owners. Ctrl+C shuts down each process independently. A failed
+CAN link can prevent a zero frame from arriving, so the receiver must enforce
+its own timeout. The simulated plant uses zero actuation if commands are
+missing or stale. The controller publishes invalid zero if state is unavailable.
+Restart using a fresh session after a process failure; writer ownership remains
+claimed for the lifetime of the session.

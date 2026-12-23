@@ -1,0 +1,34 @@
+name = "DroneExperiment"
+uuid = "14e311fd-3f93-4dc2-a087-36754b75a3ee"
+version = "0.1.0"
+
+[deps]
+SRTLogger = "c78aa25c-f6ec-4eb9-b50f-2c8096b7d9ea"
+SRTMonitor = "2a30375e-5fe4-47e3-be63-3f4415f6e682"
+SRTCANGateway = "30aa0d12-9a46-4f70-a249-2d63fd7594d2"
+DronePlant = "08a2370c-a1a8-4d8f-8cc3-2c43b5c37f38"
+DroneController = "78a799d1-47cc-45e9-b9ab-f7da488e8acb"
+SystemSimulator = "c7bcbf84-9101-467e-8fba-73742d6023ba"
+CANUtils = "cda4bd93-d5c6-49f2-9dbf-c90406d773d0"
+CANInterface = "44756509-f907-4102-b943-bbf9a270a596"
+J1939Parser = "a65d7beb-48e4-42fa-bd3a-ef6c57044cbc"
+
+[sources]
+SRTLogger = {path = "../../SRTCore/IO/File/SRTLogger.jl"}
+SRTMonitor = {path = "../../SRTCore/IO/TCP/SRTMonitor.jl"}
+SRTCANGateway = {path = "../../SRTCore/IO/CAN/SRTCANGateway.jl"}
+DronePlant = {path = "../DronePlant.jl"}
+DroneController = {path = "../DroneController.jl"}
+SystemSimulator = {path = "../../SRTCore/SystemSimulator.jl"}
+CANUtils = {path = "../../SRTCore/IO/CAN/Protocols/CANUtils.jl"}
+CANInterface = {path = "../../SRTCore/IO/CAN/Drivers/CANInterface.jl"}
+J1939Parser = {path = "../../SRTCore/IO/CAN/Protocols/J1939Parser.jl"}
+
+[compat]
+julia = "1.12"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
