@@ -23,17 +23,22 @@ function main(args)
         try
             println("Bus path: ",bus.path)
             println("Session: ",bus.session)
-            flush(stdout)
-            while true
-                sleep(1)
+            println("Schema: ",bus.registry.schema_id)
+            for (i,g) in enumerate(bus.registry.groups)
+                println(g.name," group=",i," width=",length(g.names)," path=",control_path(bus,i))
             end
+            flush(stdout)
+            # The session owner is the sole telemetry relay for this host.
+            require_ok(run_telemetry!(bus))
         finally
             close!(bus)
+            println("Staging drops in group order: ",telemetry_drops(bus))
         end
         return
     end
     length(args) >= 4 || error("provide the path and session printed by the session process")
-    bus = App.attach_session(role,args[3],parse(UInt64,args[4]))
+    attach = service in ("logger","monitor") ? App.attach_history : App.attach_session
+    bus = attach(role,args[3],parse(UInt64,args[4]))
     try
         if service == "model"
             length(args) == 4 || error("usage: model ROLE PATH SESSION")

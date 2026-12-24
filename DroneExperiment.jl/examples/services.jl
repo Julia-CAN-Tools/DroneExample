@@ -2,6 +2,7 @@
 # Load CAN-specific code only in the gateway process.
 module DeploymentServices
 using SystemSimulator
+import SRTExperiments
 include("../src/SignalContract.jl")
 if get(ARGS, 1, "") == "gateway"
     import SRTCANGateway

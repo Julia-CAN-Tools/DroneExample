@@ -1,4 +1,4 @@
-# Pace the deterministic MIL experiment for live, read-only observation.
+# Run the asynchronous MIL experiment for live, read-only observation.
 # No CAN device is opened. The monitor owns its own snapshot reader.
 using DroneExperiment, SystemSimulator
 import DroneController as DC
@@ -10,7 +10,6 @@ function run_live_mil(; duration=120.0, port=9101)
     plant = DP.DroneParameters()
     reference = DC.DroneReference(y=1.0, z=5.0)
     controller = DC.DroneControllerParams(m=plant.m, g=plant.g, d=plant.d)
-    settings = (; duration, dt, reference, initial_state=DP.DroneState(), plant, controller)
     clock = collect(0.0:dt:duration)
     groups = DroneExperiment.REGISTRY.groups
     x = only(g for g in groups if g.name == :plant_state)
@@ -32,13 +31,7 @@ function run_live_mil(; duration=120.0, port=9101)
             sleep(0.05)
         end
         println("Starting device-free drone MIL simulation ($duration s).")
-        epoch = Ref{UInt64}(0)
         function observe(k,t,state,command)
-            # Pacing belongs to this demonstration coordinator, outside the model tick.
-            k == 0 && (epoch[] = monotonic_ns())
-            due = epoch[] + round(UInt64,t*1e9)
-            now = monotonic_ns()
-            now < due && sleep((due-now)/1e9)
             sample[1] = t
             copyto!(sample.values,2,state.values,1,length(state))
             copyto!(sample.values,8,command.values,1,length(command))
@@ -48,9 +41,7 @@ function run_live_mil(; duration=120.0, port=9101)
             require_ok(publish!(writer,sample,k,t))
             yield()
         end
-        result = lockstep(DroneExperiment.REGISTRY,clock,settings,
-                          DroneExperiment.make_plant,DroneExperiment.make_controller,
-                          "";mode=:mil,telemetry=observe)
+        result = DroneExperiment.simulate(;duration,dt,plant,controller,reference,observe)
         println("MIL complete: $(size(result.samples,2)) samples. Dashboard remains available.")
         # Keep the monitor open so the dashboard retains its final trajectory.
         while true

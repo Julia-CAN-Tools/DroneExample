@@ -13,12 +13,8 @@ function build_model(bus,role; dt=0.01, can_dt=0.01, reference=DC.DroneReference
                      controller=DC.DroneControllerParams(m=plant.m,g=plant.g,d=plant.d))
     output,input = role_groups(role)
     dt == can_dt || throw(ArgumentError("deployment timestep must match can_dt"))
-    if role == :plant
-        model = Plant(DP.init_integrator(state=initial_state,parameters=plant,dt=dt))
-        target = :plant
-    else
-        model = Controller(DC.ThrustCommand(),DC.DroneReference(y=reference.y,z=reference.z),controller)
-        target = :controller
-    end
+    settings = (;initial_state,plant,dt,reference,controller)
+    model = role == :plant ? make_plant(settings) : make_controller(settings)
+    target = only(g.owner for g in REGISTRY.groups if g.name == output)
     SimulationRuntime(model,bus,target,(input,),output,dt;max_age_ns=50_000_000)
 end

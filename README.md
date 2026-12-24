@@ -3,16 +3,19 @@
 ## Phase 4 experiments
 
 Run from this repository with the matching SRTCore checkout next door.
-Build the Linux shared-memory helper for SIL and independent deployment. Run the
+Build the Linux shared-memory helper for every mode. Run the
 trajectory comparisons and a two-second simulation with these commands.
 
 ```bash
 julia ../SRTCore/SystemSimulator.jl/deps/build.jl
 julia --threads=4 --project=DroneExperiment.jl DroneExperiment.jl/test/runtests.jl
-julia --project=DroneExperiment.jl -e 'using DroneExperiment; r = DroneExperiment.simulate(mode=:sil,duration=2.0); println(size(r.samples))'
+julia --threads=4 --project=DroneExperiment.jl -e 'using DroneExperiment; r = DroneExperiment.simulate(mode=:sil,duration=2.0); println(size(r.samples))'
 ```
 
-The returned time vector indexes columns of the sample matrix. Its rows
+Finite runs need at least three default Julia threads. A column records the
+controller input and resulting output. Independent release times can change
+trajectories. Inspect `releases` for skipped or invalid controller ticks and
+`dropped` for staging losses. The returned time vector indexes columns of the sample matrix. Its rows
 are y, z, theta, vy, vz, omega, T1 and T2. Choose mode=:mil for the local
 bus, mode=:sil for separate processes, or mode=:offline_can with dt=0.01
 for frame conversion without opening devices. The default is local MIL.
@@ -24,7 +27,14 @@ whole-millisecond period. The example stream is read-only.
 
 ## Independent deployment
 
-The session owner creates the shared region. The model, CAN gateway, logger
+The session process creates the control channels and relays telemetry to
+shared history. A model and gateway exchange the latest values through
+dedicated triple buffers. The session prints channel paths, group numbers
+and the registry ID for C++ drivers. Each group has two reader lanes and
+1024 staging slots. C reader index 1 is available to an additional driver.
+See the sibling `SRTCore/SystemSimulator.jl/deps/srt_ipc.h` contract.
+Logger and monitor processes attach only to the history mapping.
+The model, CAN gateway, logger
 and monitor attach independently. Only the model process calls its integrator
 or control law. The gateway publishes the incoming group and reads the
 outgoing group. Neither process waits for the other's step number. The model entrypoint loads the model adapters and runtime; the gateway entrypoint loads the CAN catalogs and gateway without importing the numerical models.
@@ -73,7 +83,7 @@ that virtual interfaces are UP kernel vcan devices before opening them. The
 model and TX periods are 10 ms; RX polls at 1 ms. Inspect both virtual interfaces
 before running. The former finite `simulate(mode=:vcan)` entrypoint has been
 replaced by these independently scheduled processes. `simulate(mode=:offline_can)`
-remains the deterministic in-memory codec test.
+uses the in-memory codec on independently scheduled models.
 
 For two physical Linux hosts, use the same role-specific session and model
 commands on each host. The controller host can be a 64-bit little-endian

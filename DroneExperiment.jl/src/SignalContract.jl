@@ -2,8 +2,7 @@
 const REGISTRY = SignalRegistry([
     SignalGroup(:plant_state,:plant,["y","z","theta","vy","vz","omega"],
                 ["m","m","rad","m/s","m/s","rad/s"]),
-    SignalGroup(:controller_command,:controller,["T1","T2"],["N","N"]),
-    SignalGroup(:reference,:scenario,["ref_y","ref_z"],["m","m"])
+    SignalGroup(:controller_command,:controller,["T1","T2"],["N","N"])
 ])
 
 # A host needs only two groups: its own output and one received input. The
@@ -25,6 +24,12 @@ end
 
 const DEPLOYMENT_CAPACITY = 1024
 
-create_session(role) = SharedMemoryBus(deployment_registry(role); capacity=DEPLOYMENT_CAPACITY)
-attach_session(role,path,session) =
-    attach_bus(path,deployment_registry(role),session; capacity=DEPLOYMENT_CAPACITY)
+# Endpoint 1 is the model or gateway. Endpoint 2 is reserved for an
+# independent driver. Observers consume history without claiming either.
+const CONTROL_READERS = 2
+create_session(role) = ControlBus(deployment_registry(role); readers=CONTROL_READERS,
+    capacity=DEPLOYMENT_CAPACITY,history=DEPLOYMENT_CAPACITY)
+attach_session(role,path,session) = attach_control(path,deployment_registry(role),session;
+    readers=CONTROL_READERS,capacity=DEPLOYMENT_CAPACITY,history=DEPLOYMENT_CAPACITY)
+attach_history(role,path,session) =
+    attach_bus(path,deployment_registry(role),session;capacity=DEPLOYMENT_CAPACITY)
