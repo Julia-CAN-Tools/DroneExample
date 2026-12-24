@@ -1114,3 +1114,9 @@ version = "5.15.0+0"
 [registries.General]
 url = "https://github.com/JuliaRegistries/General.git"
 uuid = "23338594-aafe-5451-b93e-139f81909106"
+
+[[deps.SRTExperiments]]
+deps = ["SystemSimulator", "SRTCANGateway", "SRTLogger", "SRTMonitor"]
+path = "../../SRTCore/SRTExperiments.jl"
+uuid = "b25d8730-8a90-4f73-97ef-f12fe3cc061c"
+version = "0.1.0"

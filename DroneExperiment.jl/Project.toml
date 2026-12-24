@@ -3,6 +3,7 @@ uuid = "14e311fd-3f93-4dc2-a087-36754b75a3ee"
 version = "0.1.0"
 
 [deps]
+SRTExperiments = "b25d8730-8a90-4f73-97ef-f12fe3cc061c"
 SRTLogger = "c78aa25c-f6ec-4eb9-b50f-2c8096b7d9ea"
 SRTMonitor = "2a30375e-5fe4-47e3-be63-3f4415f6e682"
 SRTCANGateway = "30aa0d12-9a46-4f70-a249-2d63fd7594d2"
@@ -14,6 +15,7 @@ CANInterface = "44756509-f907-4102-b943-bbf9a270a596"
 J1939Parser = "a65d7beb-48e4-42fa-bd3a-ef6c57044cbc"
 
 [sources]
+SRTExperiments = {path = "../../SRTCore/SRTExperiments.jl"}
 SRTLogger = {path = "../../SRTCore/IO/File/SRTLogger.jl"}
 SRTMonitor = {path = "../../SRTCore/IO/TCP/SRTMonitor.jl"}
 SRTCANGateway = {path = "../../SRTCore/IO/CAN/SRTCANGateway.jl"}

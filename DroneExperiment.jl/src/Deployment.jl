@@ -6,20 +6,13 @@ function SystemSimulator.fallback_inputs!(::Plant, inputs)
     true
 end
 
-function run_model!(bus,role; stop=()->false, kwargs...)
-    runtime = build_model(bus,role;kwargs...)
-    require_start = submit!(runtime,Request(bus.session,runtime.target,1,:start))
-    require_start == :pending || error("could not start model")
-    result = SystemSimulator.run!(runtime;stop)
-    runtime.fault && error("model runtime faulted")
-    result
-end
+run_model!(bus,role;kwargs...) = SRTExperiments.run_model!(build_model,bus,role;kwargs...)
 
-function build_model(bus,role; dt=0.01, reference=DC.DroneReference(y=1.,z=5.),
+function build_model(bus,role; dt=0.01, can_dt=0.01, reference=DC.DroneReference(y=1.,z=5.),
                      initial_state=DP.DroneState(), plant=DP.DroneParameters(),
                      controller=DC.DroneControllerParams(m=plant.m,g=plant.g,d=plant.d))
     output,input = role_groups(role)
-    dt == 0.01 || throw(ArgumentError("deployment uses the 100 Hz CAN catalog"))
+    dt == can_dt || throw(ArgumentError("deployment timestep must match can_dt"))
     if role == :plant
         model = Plant(DP.init_integrator(state=initial_state,parameters=plant,dt=dt))
         target = :plant
