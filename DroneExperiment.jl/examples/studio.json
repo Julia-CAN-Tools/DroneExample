@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "id": "drone",
+  "title": "Drone position control",
+  "units": {
+    "T1": "N",
+    "T2": "N",
+    "duration": "s",
+    "elapsed": "s",
+    "omega": "rad/s",
+    "running": "1",
+    "theta": "rad",
+    "vy": "m/s",
+    "vz": "m/s",
+    "y": "m",
+    "z": "m",
+    "z_ref": "m"
+  },
+  "panels": [
+    {
+      "id": "height",
+      "kind": "metric",
+      "title": "Altitude",
+      "signals": [
+        "z"
+      ],
+      "options": {}
+    },
+    {
+      "id": "speed",
+      "kind": "metric",
+      "title": "Vertical velocity",
+      "signals": [
+        "vz"
+      ],
+      "options": {}
+    },
+    {
+      "id": "error",
+      "kind": "metric",
+      "title": "Tracking error",
+      "signals": [
+        "z_ref",
+        "z"
+      ],
+      "options": {}
+    },
+    {
+      "id": "tilt",
+      "kind": "metric",
+      "title": "Attitude",
+      "signals": [
+        "theta"
+      ],
+      "options": {}
+    },
+    {
+      "id": "flight",
+      "kind": "scene",
+      "title": "Flight view",
+      "signals": [
+        "y",
+        "z",
+        "theta",
+        "T1",
+        "T2",
+        "z_ref"
+      ],
+      "options": {
+        "model": "rotor",
+        "target": 1.0
+      }
+    },
+    {
+      "id": "alt",
+      "kind": "series",
+      "title": "Altitude tracking",
+      "signals": [
+        "z",
+        "z_ref"
+      ],
+      "options": {}
+    },
+    {
+      "id": "path",
+      "kind": "xy",
+      "title": "Flight path",
+      "signals": [
+        "y",
+        "z"
+      ],
+      "options": {}
+    },
+    {
+      "id": "force",
+      "kind": "series",
+      "title": "Rotor thrust",
+      "signals": [
+        "T1",
+        "T2"
+      ],
+      "options": {}
+    },
+    {
+      "id": "vel",
+      "kind": "series",
+      "title": "Linear velocity",
+      "signals": [
+        "vy",
+        "vz"
+      ],
+      "options": {}
+    },
+    {
+      "id": "rate",
+      "kind": "series",
+      "title": "Angular velocity",
+      "signals": [
+        "omega"
+      ],
+      "options": {}
+    }
+  ],
+  "endpoint": "main",
+  "limit": 12500,
+  "writable": false
+}
